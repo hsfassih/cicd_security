@@ -1,198 +1,267 @@
-# Flask CRUD Web Application
+# CICD_Security
 
-A simple/basic yet functional web application built with Flask and SQLite for managing user data. This project demonstrates fundamental Create, Read, Update, and Delete (CRUD) operations with a clean, user-friendly interface.
+![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.1.2-000000?logo=flask&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?logo=github-actions&logoColor=white)
 
-## 📋 Features
+**CICD_Security** is a DevSecOps learning project that combines a Flask user-management application with a secure CI/CD pipeline. It demonstrates how source code, dependencies, containers, and running applications can be checked for secrets and vulnerabilities before deployment.
 
-- **Create**: Add new users with their details (name, email, age, city)
-- **Read**: View all users and search through the user database
-- **Update**: Edit existing user information
-- **Delete**: Remove users from the database
-- **Search**: Find users by name or email
-- **Responsive Design**: Bootstrap-based responsive UI
-- **Error Handling**: Custom error pages (404, 500)
-- **Data Persistence**: SQLite database storage
+The repository also includes OWASP Juice Shop as a deliberately vulnerable validation target for practicing dynamic application security testing (DAST).
 
-## 🛠️ Tech Stack
+## Project Purpose
 
-- **Backend**: Flask 2.3.3
-- **Database**: SQLite with Flask-SQLAlchemy ORM
-- **Frontend**: HTML5, CSS, Bootstrap
-- **Additional Libraries**: Flask-WTF (form handling and CSRF protection)
+- Provide a small, understandable Flask CRUD application for CI/CD demonstrations.
+- Shift security checks left with pre-commit hooks and pull-request automation.
+- Validate infrastructure and application behavior in isolated containers.
+- Demonstrate source analysis, software composition analysis, container analysis, and DAST.
+- Compare a protected production-style branch with a vulnerable test branch used for security-tool validation.
 
-## 📁 Project Structure
+## Application Features
 
+- Add, view, edit, search, and delete users.
+- Store records in SQLite through Flask-SQLAlchemy.
+- Validate form input and prevent duplicate email addresses.
+- Protect forms with Flask-WTF and CSRF handling.
+- Use Bootstrap-based HTML templates with custom 404 and 500 pages.
+- Initialize the database automatically in the container entrypoint.
+
+## Tech Stack
+
+### Application
+
+| Area | Technology |
+| --- | --- |
+| Language | Python 3.14 |
+| Web framework | Flask 3.1.2 |
+| ORM | Flask-SQLAlchemy 3.1.1 |
+| Database | SQLite |
+| Forms and validation | Flask-WTF 1.2.2, WTForms 3.2.1 |
+| Frontend | HTML5, CSS, Bootstrap |
+| Application server | Gunicorn |
+
+### DevSecOps Toolchain
+
+| Purpose | Tools |
+| --- | --- |
+| Pre-commit quality and secrets | Black, Gitleaks |
+| CI orchestration | GitHub Actions |
+| Unit testing | pytest, unittest |
+| Secret and dependency/SCA scanning | Gitleaks, Trivy |
+| Static application security testing | Semgrep, SonarQube / SonarCloud |
+| Container scanning | Docker, Trivy |
+| Dynamic application security testing | OWASP ZAP |
+| Container registry | GitHub Container Registry (GHCR) |
+| Artifact reporting | GitHub Actions artifacts |
+
+## Pipeline Architecture
+
+```mermaid
+flowchart LR
+    A[Developer commit / pull request] --> B[Pre-commit hooks]
+    B --> C[Gitleaks secret detection]
+    C --> D[Pre-commit validation]
+    D --> E[pytest]
+    E --> F[Trivy filesystem scan]
+    F --> G[Semgrep Python + OWASP Top 10]
+    G --> H[SonarCloud quality gate]
+    H --> I[Docker image build]
+    I --> J[Trivy image scan]
+    J --> K[Push image to GHCR]
+    K --> L[Docker Compose startup]
+    L --> M[OWASP ZAP baseline scan]
+    M --> N[ZAP report evaluation]
+    N --> O[Upload HTML, XML, and Markdown reports]
 ```
+
+The pipeline fails on:
+
+- Gitleaks findings.
+- Python test failures.
+- Trivy `HIGH` or `CRITICAL` filesystem findings.
+- Semgrep findings with `ERROR` severity.
+- SonarCloud `HIGH` or `CRITICAL` issues.
+- Trivy `HIGH` or `CRITICAL` container image findings.
+- OWASP ZAP `HIGH` alerts.
+
+ZAP `MEDIUM` alerts are reported as warnings and do not fail the build.
+
+## Branch Strategy
+
+The repository uses separate branches for protected deployment behavior and security validation:
+
+| Branch | Purpose |
+| --- | --- |
+| `main` | Production-style baseline for the Flask CRUD application. Security gates must pass before an image is published. |
+| `test/juice-shop-pipeline` | Validation environment containing OWASP Juice Shop for observing security scans against known vulnerabilities. |
+| `feature/test-protection` | Feature branch used to test and refine branch-protection behavior. |
+
+The branch names should be treated as educational validation paths, not a production deployment recommendation.
+
+## Repository Structure
+
+```text
 .
-├── app.py                 # Main Flask application
-├── requirements.txt       # Python dependencies
-├── README.md             # This file
-├── instance/             # Instance folder for database
-│   └── exam_app.db      # SQLite database
-├── templates/            # HTML templates
-│   ├── base.html        # Base template
-│   ├── index.html       # Home/list users page
-│   ├── add.html         # Add new user form
-│   ├── update.html      # Update user form
-│   ├── search.html      # Search results
-│   ├── view.html        # View single user
-│   ├── 404.html         # 404 error page
-│   └── 500.html         # 500 error page
-└── static/              # Static files (CSS, JS, images)
+├── .github/workflows/ci.yml     # Security-focused GitHub Actions pipeline
+├── instance/                    # Local SQLite database directory
+├── juice-shop/                  # OWASP Juice Shop validation application
+├── scripts/
+│   ├── entrypoint.sh            # Gunicorn startup and database initialization
+│   └── zap-hook.py              # ZAP XML report evaluator
+├── static/                      # Static web assets
+├── templates/                   # Flask Jinja HTML templates
+├── tests/
+│   └── basic_test.py            # Isolated Flask CRUD unit tests
+├── app.py                       # Flask application and SQLite models/routes
+├── docker-compose.yml           # Runs the containerized Flask app
+├── dockerfile                   # Multi-stage, non-root container image
+├── requirements.txt             # Python application dependencies
+├── .gitleaks.toml               # Gitleaks rules and allowlist
+├── .pre-commit-config.yaml      # Black and Gitleaks hooks
+├── sonar-project.properties     # SonarCloud project configuration
+└── test-cases.md                # Pre-commit hook validation cases
 ```
 
-## 🚀 Getting Started
+## Getting Started
 
-### Prerequisites
+### Run Locally
 
-- Python 3.7 or higher
-- pip (Python package manager)
+**Prerequisites**
 
-### Installation
+- Python 3.14
+- pip
+- Git
 
-1. **Clone or download the repository**
+```bash
+python -m venv venv
 
-   ```bash
-   cd CICD_Security
-   ```
+# Windows
+venv\Scripts\activate
 
-2. **Create a virtual environment** (recommended)
+# macOS/Linux
+source venv/bin/activate
 
-   ```bash
-   python -m venv venv
-   venv\Scripts\activate  # On Windows
-   source venv/bin/activate  # On macOS/Linux
-   ```
-
-3. **Install dependencies**
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Run the application**
-
-   ```bash
-   python app.py
-   ```
-
-5. **Open your browser and navigate to**
-
-   ```
-   http://localhost:5000
-   ```
-
-## 📖 Usage
-
-### Home Page
-
-- Displays all users in the database
-- View user count and details
-- Quick access to add, search, update, or delete users
-
-### Add User
-
-- Click "Add New User" button
-- Fill in user details (first name, last name, email, age, city)
-- Submit the form to create a new user
-
-### Update User
-
-- Click "Edit" next to a user
-- Modify the desired fields
-- Save changes
-
-### Delete User
-
-- Click "Delete" next to a user
-- Confirm deletion (if prompted)
-- User will be removed from the database
-
-### Search
-
-- Use the search functionality to find users by name or email
-- View filtered results instantly
-
-## 🔧 Configuration
-
-Before running in production, update the following in `app.py`:
-
-```python
-app.config['SECRET_KEY'] = 'your-secret-key-here'  # Change to a secure key
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python app.py
 ```
 
-Generate a secure key using:
+Open `http://localhost:5000`.
 
-```python
-import secrets
-print(secrets.token_hex(16))
+Set a secret key before starting the application. Use environment-variable configuration rather than a hard-coded value:
+
+```powershell
+$env:SECRET_KEY = (python -c "import secrets; print(secrets.token_hex(32))")
+python app.py
 ```
 
-## 📊 Database Schema
+On macOS or Linux:
 
-### User Table
+```bash
+export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+python app.py
+```
 
-| Field      | Type        | Constraints                 |
-| ---------- | ----------- | --------------------------- |
-| id         | Integer     | Primary Key, Auto-increment |
-| first_name | String(50)  | Not Null                    |
-| last_name  | String(50)  | Not Null                    |
-| email      | String(120) | Unique, Not Null            |
-| age        | Integer     | Not Null                    |
-| city       | String(50)  | Not Null                    |
-| created_at | DateTime    | Default: Current timestamp  |
+### Run with Docker Compose
 
-## 🔒 Security Notes
+```bash
+docker compose up --build -d
+```
 
-- Change the SECRET_KEY in production
-- Use environment variables for sensitive configuration
-- Enable CSRF protection (already configured with Flask-WTF)
-- Validate and sanitize user inputs
-- Consider adding authentication for multi-user scenarios
+Open `http://localhost:8080`.
 
-## 📝 Example Routes
+Stop and remove the container:
 
-- `GET /` - Home page, list all users
-- `GET /add` - Show add user form
-- `POST /add` - Create new user
-- `GET /view/<id>` - View user details
-- `GET /update/<id>` - Show update user form
-- `POST /update/<id>` - Update user
-- `GET /delete/<id>` - Delete user
-- `GET /search` - Show search form
-- `POST /search` - Perform search
+```bash
+docker compose down -v
+```
 
-## 🐛 Troubleshooting
+The container runs Gunicorn on port `8080` as a non-root `appuser` and includes a container health check.
 
-### Database Issues
+## Testing
 
-- Delete `instance/exam_app.db` and restart the app to reset the database
-- Ensure the `instance/` directory has write permissions
+Run the Flask test suite with an isolated in-memory SQLite database:
 
-### Port Already in Use
+```bash
+pip install pytest
+pytest --maxfail=1 --disable-warnings -q
+```
 
-- The app runs on port 5000 by default
-- To use a different port, modify `app.run(debug=True, port=5000)`
+The tests cover the home page, user creation, form validation, duplicate emails, and user display.
 
-### Module Import Errors
+Install and run the local pre-commit hooks:
 
-- Ensure virtual environment is activated
-- Reinstall dependencies: `pip install -r requirements.txt`
+```bash
+pip install pre-commit
+pre-commit install
+pre-commit run --all-files --show-diff-on-failure
+```
 
-## 📚 Learning Resources
+## Security Checks
 
-- [Flask Official Documentation](https://flask.palletsprojects.com/)
-- [SQLAlchemy Documentation](https://docs.sqlalchemy.org/)
-- [Bootstrap Documentation](https://getbootstrap.com/)
+### Local Secret Scanning
 
-## 📄 License
+```bash
+# Gitleaks CLI or CI action configuration
+gitleaks detect --source . --config .gitleaks.toml
+```
 
-This project is open-source and available for educational purposes.
+### Static and Dependency Scanning
 
-## 👤 Author
+```bash
+pip install semgrep
+semgrep --config p/owasp-top-ten --config p/python .
 
-Created as a learning project for Flask web development and CRUD operations.
+trivy fs --security-checks vuln,secret --severity HIGH,CRITICAL .
+```
 
----
+### Container and DAST Scanning
 
-**Happy Coding! 🚀**
+```bash
+docker build -t cicd-security:local .
+trivy image --security-checks vuln,config --severity HIGH,CRITICAL cicd-security:local
+
+docker compose up -d
+# Run ZAP against http://localhost:8080
+docker compose down -v
+```
+
+The GitHub Actions pipeline also performs SonarCloud analysis and uploads ZAP reports as build artifacts.
+
+## Required CI/CD Secrets
+
+Configure these in **GitHub repository settings → Secrets and variables → Actions**:
+
+| Secret | Purpose |
+| --- | --- |
+| `GITHUB_TOKEN` | Provided automatically; used for Gitleaks and GHCR access. |
+| `SONAR_TOKEN` | Authenticates the SonarCloud analysis. |
+| `SONAR_PROJECT_KEY` | Identifies the SonarCloud project. |
+| `SECRET_KEY` | Flask application signing and session key. |
+| `GITLEAKS_LICENSE` | Optional Gitleaks Enterprise license. |
+
+Never commit real secret values or environment files. Rotate credentials immediately if they are accidentally exposed.
+
+## Database and Routes
+
+The SQLite database is stored in `instance/exam_app.db` for local development.
+
+| Route | Method | Purpose |
+| --- | --- | --- |
+| `/` | GET | List users |
+| `/add` | GET, POST | Add a user |
+| `/view/<id>` | GET | View one user |
+| `/update/<id>` | GET, POST | Update a user |
+| `/delete/<id>` | GET | Delete a user |
+| `/search` | GET | Search users |
+
+## OWASP Juice Shop
+
+The `juice-shop/` directory contains a deliberately vulnerable web application used to validate security tooling and pipeline behavior. It must not be treated as a safe application or exposed to the public Internet.
+
+The test branch is intended to show that SAST, SCA, container scanning, and DAST tools detect different risk classes in a controlled environment. Findings should be reviewed and remediated in the main Flask baseline.
+
+## License
+
+No license file is included in the repository. Use and distribution should therefore be limited to educational or authorized purposes until a license is added.
